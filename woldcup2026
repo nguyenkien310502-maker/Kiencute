@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World Cup Predictor – Mobile</title>
+
+<style>
+:root{
+ --bg:#0b3d91;
+ --card:#ffffff22;
+ --accent:#ffd700;
+ --danger:#ff6b6b;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:system-ui,-apple-system,Arial;
+ background:var(--bg);
+ color:#fff;
+}
+header{
+ background:#082b66;
+ padding:18px 12px;
+ text-align:center;
+}
+h1{font-size:22px;margin:0}
+h2{font-size:18px;margin-top:0}
+h3{font-size:16px}
+
+section{padding:12px}
+.card{
+ background:var(--card);
+ border-radius:14px;
+ padding:14px;
+ margin-bottom:14px;
+}
+
+.match{
+ background:#ffffff15;
+ border-radius:12px;
+ padding:12px;
+ margin-bottom:12px;
+}
+
+label{
+ font-size:13px;
+ opacity:.9;
+}
+
+input,select,button{
+ width:100%;
+ padding:12px;
+ border-radius:10px;
+ border:none;
+ font-size:16px;
+ margin-top:6px;
+}
+
+button{
+ background:var(--accent);
+ font-weight:700;
+ cursor:pointer;
+}
+
+button.delete{
+ background:var(--danger);
+ color:#000;
+}
+
+.grid-2{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:8px;
+}
+
+table{
+ width:100%;
+ border-collapse:collapse;
+ font-size:14px;
+}
+th,td{
+ padding:8px 4px;
+ text-align:center;
+ border-bottom:1px solid #ffffff33;
+}
+th{background:#ffffff22}
+
+.hide{display:none}
+footer{
+ text-align:center;
+ font-size:12px;
+ opacity:.7;
+ padding:10px;
+}
+@media(min-width:768px){
+ .grid-2{grid-template-columns:repeat(4,1fr)}
+ h1{font-size:26px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>⚽ World Cup – Dự đoán Over / Under</h1>
+<p>+3 điểm đúng tỉ số • +1 điểm đúng kèo</p>
+</header>
+
+<section class="card">
+<h2>📅 Dự đoán</h2>
+<div id="matchList"></div>
+<button onclick="submitPredictions()">📩 Gửi dự đoán</button>
+</section>
+
+<section class="card">
+<h2>🏆 Bảng xếp hạng</h2>
+<table>
+<thead><tr><th>#</th><th>Tên</th><th>Điểm</th></tr></thead>
+<tbody id="leaderboard"></tbody>
+</table>
+</section>
+
+<section class="card">
+<h2>🔒 Admin</h2>
+<input type="password" id="adminPw" placeholder="Mật khẩu admin">
+<button onclick="unlockAdmin()">Đăng nhập</button>
+
+<div id="adminArea" class="hide">
+
+<h3>👥 Người chơi</h3>
+<input id="playerName" placeholder="Tên người chơi">
+<button onclick="addPlayer()">➕ Thêm người chơi</button>
+<div id="playerList"></div>
+
+<h3>➕ Trận đấu</h3>
+<input id="teamA" placeholder="Đội 1">
+<input id="teamB" placeholder="Đội 2">
+<button onclick="addMatch()">➕ Thêm trận</button>
+
+<h3>✅ Kết quả</h3>
+<div id="resultList"></div>
+<button onclick="calculateScores()">🏁 Tổng hợp điểm</button>
+
+</div>
+</section>
+
+<footer>World Cup Predictor © 2026</footer>
+
+<script>
+const ADMIN_PASSWORD='admin';
+let matches=JSON.parse(localStorage.getItem('matches')||'[]');
+let predictions=JSON.parse(localStorage.getItem('predictions')||'[]');
+let players=JSON.parse(localStorage.getItem('players')||'[]');
+
+function renderMatches(){
+ matchList.innerHTML='';
+ matches.forEach(m=>{
+  matchList.innerHTML+=`
+  <div class="match">
+   <b>${m.a} vs ${m.b}</b>
+
+   <label>Người chơi</label>
+   <select id="name-${m.id}">
+    <option value="">-- Chọn --</option>
+    ${players.map(p=>`<option>${p}</option>`).join('')}
+   </select>
+
+   <div class="grid-2">
+    <input type="number" min="0" placeholder="${m.a}" id="sa-${m.id}">
+    <input type="number" min="0" placeholder="${m.b}" id="sb-${m.id}">
+    <select id="ou-${m.id}">
+     <option value="over">Over (≥3)</option>
+     <option value="under">Under (&lt;3)</option>
+    </select>
+   </div>
+  </div>`;
+ });
+}
+
+function submitPredictions(){
+ matches.forEach(m=>{
+  const name=nameEl(`name-${m.id}`);
+  const sa=val(`sa-${m.id}`);
+  const sb=val(`sb-${m.id}`);
+  const ou=val(`ou-${m.id}`);
+  if(name && sa!=='' && sb!==''){
+   predictions.push({name,match:m.id,sa:+sa,sb:+sb,ou});
+  }
+ });
+ localStorage.setItem('predictions',JSON.stringify(predictions));
+ alert('✅ Đã lưu');
+}
+
+function unlockAdmin(){
+ if(adminPw.value===ADMIN_PASSWORD){
+  adminArea.classList.remove('hide');
+  renderPlayers();renderResults();
+ } else alert('Sai mật khẩu');
+}
+
+function addPlayer(){
+ const n=playerName.value.trim();
+ if(!n||players.includes(n))return;
+ players.push(n);
+ localStorage.setItem('players',JSON.stringify(players));
+ playerName.value='';
+ renderPlayers();renderMatches();
+}
+
+function renderPlayers(){
+ playerList.innerHTML='';
+ players.forEach(p=>{
+  playerList.innerHTML+=`
+  <div class="match">
+   ${p}
+   <button class="delete" onclick="delPlayer('${p}')">Xóa</button>
+  </div>`;
+ });
+}
+
+function delPlayer(n){
+ players=players.filter(p=>p!==n);
+ localStorage.setItem('players',JSON.stringify(players));
+ predictions=predictions.filter(p=>p.name!==n);
+ localStorage.setItem('predictions',JSON.stringify(predictions));
+ renderPlayers();renderMatches();
+}
+
+function addMatch(){
+ if(!teamA.value||!teamB.value)return;
+ matches.push({id:Date.now(),a:teamA.value,b:teamB.value});
+ localStorage.setItem('matches',JSON.stringify(matches));
+ teamA.value=teamB.value='';
+ renderMatches();renderResults();
+}
+
+function renderResults(){
+ resultList.innerHTML='';
+ matches.forEach(m=>{
+  resultList.innerHTML+=`
+  <div class="match">
+   <b>${m.a} vs ${m.b}</b>
+   <div class="grid-2">
+    <input id="ra-${m.id}" placeholder="${m.a}">
+    <input id="rb-${m.id}" placeholder="${m.b}">
+    <button class="delete" onclick="delMatch(${m.id})">Xóa</button>
+   </div>
+  </div>`;
+ });
+}
+
+function delMatch(id){
+ matches=matches.filter(m=>m.id!==id);
+ predictions=predictions.filter(p=>p.match!==id);
+ localStorage.setItem('matches',JSON.stringify(matches));
+ localStorage.setItem('predictions',JSON.stringify(predictions));
+ renderMatches();renderResults();
+}
+
+function calculateScores(){
+ const map={};
+ matches.forEach(m=>{
+  const ra=val(`ra-${m.id}`),rb=val(`rb-${m.id}`);
+  if(ra===''||rb==='')return;
+  predictions.filter(p=>p.match===m.id).forEach(p=>{
+   let pts=0;
+   if(p.sa==ra && p.sb==rb)pts+=3;
+   if((+ra++ +rb)>=3?(p.ou==='over'):(p.ou==='under'))pts+=1;
+   map[p.name]=(map[p.name]||0)+pts;
+  });
+ });
+ leaderboard.innerHTML='';
+ Object.entries(map).sort((a,b)=>b[1]-a[1])
+ .forEach((e,i)=>leaderboard.innerHTML+=
+  `<tr><td>${i+1}</td><td>${e[0]}</td><td>${e[1]}</td></tr>`
+ );
+}
+
+const val=id=>document.getElementById(id).value;
+const nameEl=id=>document.getElementById(id).value;
+
+renderMatches();
+</script>
+
+</body>
+</html>
